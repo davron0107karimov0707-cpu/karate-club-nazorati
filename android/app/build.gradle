@@ -50,10 +50,12 @@ android {
         versionName = flutterVersionName
     }
 
-    buildTypes {
+        buildTypes {
         release {
-            signingConfig = signingConfigs.debug
+            signingConfig signingConfigs.debug
         }
+        
+
     }
 }
 
