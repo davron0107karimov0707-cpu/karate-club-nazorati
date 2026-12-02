@@ -19,5 +19,5 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 dependency_overrides:
-  app_links: ^6.3.2
+  app_links: 3.5.1
   
