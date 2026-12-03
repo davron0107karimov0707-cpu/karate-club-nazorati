@@ -27,7 +27,7 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
       - name: Generate missing Android resources
-        run: flutter create . --platforms=android
+        run: flutter create . --platforms=android --project-name karate_nazorat
         
       - name: Build APK
         run: flutter build apk --release
