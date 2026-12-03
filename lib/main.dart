@@ -58,11 +58,15 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: const Icon(
-                  Icons.sports_martial_arts,
-                  size: 76,
-                  color: Colors.white,
+                  child: ClipOval(
+                  child: Image.asset(
+                    'IMG_20261203_064202_899.jpg',
+                    width: 136,
+                    height: 136,
+                    fit: BoxFit.cover,
+                  ),
                 ),
+                
               ),
               const SizedBox(height: 28),
               const Text(
