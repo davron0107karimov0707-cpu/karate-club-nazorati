@@ -118,3 +118,31 @@ class HomeScreen extends StatelessWidget {
     );
   }
 }
+class SportchilarPage extends StatelessWidget {
+  const SportchilarPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Sportchilar')),
+      body: const Center(
+        child: Text('Sportchilar ro‘yxati shu yerda ko‘rinadi'),
+      ),
+    );
+  }
+}
+
+class DavomatPage extends StatelessWidget {
+  const DavomatPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Davomat')),
+      body: const Center(
+        child: Text('Davomat nazorati shu yerda bo‘ladi'),
+      ),
+    );
+  }
+}
+
