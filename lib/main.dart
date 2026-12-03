@@ -19,7 +19,7 @@ class KarateNazoratApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Karate Nazorat',
+      title: 'Yangi Oʻzbekiston Karate Clubi',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.red),
         useMaterial3: true,
@@ -36,14 +36,53 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Karate Nazorat'),
+        title: const Text('Yangi Oʻzbekiston Karate Clubi'),
       ),
-      body: const Center(
-        child: Text(
-          'Karate Nazorat tizimiga xush kelibsiz!',
-          style: TextStyle(fontSize: 18),
+            body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 136,
+                height: 136,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFB71C1C),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.14),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.sports_martial_arts,
+                  size: 76,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 28),
+              const Text(
+                'Yangi O‘zbekiston Karate Clubiga Xush kelibsiz!',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1E1E1E),
+                ),
+              ),
+            ],
+          ),
         ),
+      ),
+      
+  }        ),
       ),
     );
   }
+}
+
 }
