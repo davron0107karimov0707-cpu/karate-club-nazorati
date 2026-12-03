@@ -51,8 +51,8 @@ class HomeScreen extends StatelessWidget {
                   color: const Color(0xFFB71C1C),
                   shape: BoxShape.circle,
                   boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.14),
+                  BoxShadow(
+                      color: Colors.black26,
                       blurRadius: 18,
                       offset: const Offset(0, 6),
                     ),
