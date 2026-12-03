@@ -118,19 +118,137 @@ class HomeScreen extends StatelessWidget {
     );
   }
 }
-class SportchilarPage extends StatelessWidget {
+class SportchilarPage extends StatefulWidget {
   const SportchilarPage({super.key});
+
+  @override
+  State<SportchilarPage> createState() => _SportchilarPageState();
+}
+
+class _SportchilarPageState extends State<SportchilarPage> {
+  late Future<List>> _malumotlarFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _malumotlarFuture = _malumotlarniYuklash();
+  }
+
+  Future<List>> _malumotlarniYuklash() async {
+    final data = await Supabase.instance.client
+        .from('karate_club')
+        .select();
+    return List>.from(data);
+  }
+
+  void _qaytaYuklash() {
+    setState(() {
+      _malumotlarFuture = _malumotlarniYuklash();
+    });
+  }
+
+  String _asosiySarlavha(Map<String, dynamic> row) {
+    for (final kalit in ['ism_familiya', 'full_name', 'ism', 'name', 'title']) {
+      final qiymat = row[kalit];
+      if (qiymat != null && qiymat.toString().trim().isNotEmpty) {
+        return qiymat.toString();
+      }
+    }
+    return 'Yozuv #${row['id'] ?? ''}';
+  }
+
+  String _qoshimchaMalumot(Map<String, dynamic> row) {
+    final qismlar = <String>[];
+    for (final entry in row.entries) {
+      if (entry.key == 'id' ||
+          entry.key == 'created_at' ||
+          entry.value == null ||
+          entry.value.toString().trim().isEmpty) {
+        continue;
+      }
+      if (['ism_familiya', 'full_name', 'ism', 'name', 'title'].contains(entry.key) &&
+          qismlar.isEmpty &&
+          entry.value.toString() == _asosiySarlavha(row)) {
+        continue;
+      }
+      qismlar.add('${entry.key}: ${entry.value}');
+    }
+    return qismlar.join(' • ');
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Sportchilar')),
-      body: const Center(
-        child: Text('Sportchilar ro‘yxati shu yerda ko‘rinadi'),
+      appBar: AppBar(
+        title: const Text('Sportchilar'),
+        actions: [
+          IconButton(
+            onPressed: _qaytaYuklash,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Yangilash',
+          ),
+        ],
+      ),
+      body: FutureBuilder<List>>(
+        future: _malumotlarFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Xatolik: ${snapshot.error}',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    ElevatedButton(
+                      onPressed: _qaytaYuklash,
+                      child: const Text('Qayta urinish'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final yozuvlar = snapshot.data ?? [];
+          if (yozuvlar.isEmpty) {
+            return const Center(
+              child: Text('karate_club jadvalida hozircha ma’lumot yo‘q'),
+            );
+          }
+
+          return ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: yozuvlar.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 10),
+            itemBuilder: (context, index) {
+              final row = yozuvlar[index];
+              final tavsif = _qoshimchaMalumot(row);
+
+              return Card(
+                child: ListTile(
+                  leading: const CircleAvatar(
+                    child: Icon(Icons.sports_martial_arts),
+                  ),
+                  title: Text(_asosiySarlavha(row)),
+                  subtitle: tavsif.isNotEmpty ? Text(tavsif) : null,
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }
 }
+
 
 class DavomatPage extends StatelessWidget {
   const DavomatPage({super.key});
