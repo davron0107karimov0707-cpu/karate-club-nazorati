@@ -126,7 +126,7 @@ class SportchilarPage extends StatefulWidget {
 }
 
 class _SportchilarPageState extends State<SportchilarPage> {
-  late Future<List>> _malumotlarFuture;
+    late Future<List<dynamic>> _malumotlarFuture;
 
   @override
   void initState() {
@@ -134,13 +134,12 @@ class _SportchilarPageState extends State<SportchilarPage> {
     _malumotlarFuture = _malumotlarniYuklash();
   }
 
-  Future<List>> _malumotlarniYuklash() async {
+    Future<List<dynamic>> _malumotlarniYuklash() async {
     final data = await Supabase.instance.client
         .from('karate_club')
         .select();
-    return List>.from(data);
-  }
-
+        return List<dynamic>.from(data);
+    }
   void _qaytaYuklash() {
     setState(() {
       _malumotlarFuture = _malumotlarniYuklash();
@@ -189,7 +188,7 @@ class _SportchilarPageState extends State<SportchilarPage> {
           ),
         ],
       ),
-      body: FutureBuilder<List>>(
+        body: FutureBuilder<List<dynamic>>(
         future: _malumotlarFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
