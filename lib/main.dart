@@ -38,7 +38,7 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Yangi Oʻzbekiston Karate Clubi'),
       ),
-            body: Center(
+                  body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
@@ -78,11 +78,6 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
       ),
-      
-  }        ),
-      ),
     );
   }
-}
-
 }
