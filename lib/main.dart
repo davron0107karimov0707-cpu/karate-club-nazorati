@@ -77,7 +77,40 @@ class HomeScreen extends StatelessWidget {
                   fontWeight: FontWeight.bold,
                   color: Color(0xFF1E1E1E),
                 ),
-              ),
+              ),               
+              const SizedBox(height: 28),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const SportchilarPage(),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.groups),
+                    label: const Text('Sportchilar'),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const DavomatPage(),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.fact_check),
+                    label: const Text('Davomat'),
+                  ),
+                ),
+              
             ],
           ),
         ),
