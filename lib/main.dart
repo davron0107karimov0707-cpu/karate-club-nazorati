@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const String supabaseUrl = 'https://esyugmlokuyhjpyijhfo.supabase.co';
-const String supabaseAnonKey = 'SIZNING_SUPABASE_ANON_KEY';
+const String supabaseAnonKey = 'sb_publishable_FgT8qYuENO8DXX8NUSDTOg_cW2UGZpd';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
