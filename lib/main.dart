@@ -182,11 +182,32 @@ class _SportchilarPageState extends State<SportchilarPage> {
     return qismlar.join(' • ');
   }
 
-  void _sportchiQoshishOynasi() {
-    final ismController = TextEditingController();
-    final yoshController = TextEditingController();
-    final vaznController = TextEditingController();
+  // Yangi sportchi qo'shish va mavjud sportchini tahrirlash oynasi
+  void _sportchiFormasiOynasi({Map<String, dynamic>? mavjudSportchi}) {
+    final tahrirlashRejimi = mavjudSportchi != null;
+
+    final ismController = TextEditingController(
+      text: tahrirlashRejimi ? (mavjudSportchi['ism_familiya'] ?? '').toString() : '',
+    );
+    final yoshController = TextEditingController(
+      text: tahrirlashRejimi && mavjudSportchi['yosh'] != null
+          ? mavjudSportchi['yosh'].toString()
+          : '',
+    );
+    final vaznController = TextEditingController(
+      text: tahrirlashRejimi && mavjudSportchi['vazn'] != null
+          ? mavjudSportchi['vazn'].toString()
+          : '',
+    );
+
     String tanlanganBelbog = 'Oq';
+    if (tahrirlashRejimi && mavjudSportchi['belbog'] != null) {
+      final bazadagiBelbog = mavjudSportchi['belbog'].toString();
+      if (_belbogTurlari.contains(bazadagiBelbog)) {
+        tanlanganBelbog = bazadagiBelbog;
+      }
+    }
+
     bool saqlanmoqda = false;
 
     showModalBottomSheet(
@@ -210,9 +231,11 @@ class _SportchilarPageState extends State<SportchilarPage> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      'Yangi sportchi qo‘shish',
-                      style: TextStyle(
+                    Text(
+                      tahrirlashRejimi
+                          ? 'Sportchi ma’lumotlarini tahrirlash'
+                          : 'Yangi sportchi qo‘shish',
+                      style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
@@ -299,15 +322,24 @@ class _SportchilarPageState extends State<SportchilarPage> {
 
                               setModalState(() => saqlanmoqda = true);
 
+                              final malumot = <String, dynamic>{
+                                'ism_familiya': ism,
+                                'belbog': tanlanganBelbog,
+                                'yosh': yosh,
+                                'vazn': vazn,
+                              };
+
                               try {
-                                await Supabase.instance.client
-                                    .from('karate_club')
-                                    .insert({
-                                  'ism_familiya': ism,
-                                  'belbog': tanlanganBelbog,
-                                  if (yosh != null) 'yosh': yosh,
-                                  if (vazn != null) 'vazn': vazn,
-                                });
+                                if (tahrirlashRejimi) {
+                                  await Supabase.instance.client
+                                      .from('karate_club')
+                                      .update(malumot)
+                                      .eq('id', mavjudSportchi['id']);
+                                } else {
+                                  await Supabase.instance.client
+                                      .from('karate_club')
+                                      .insert(malumot);
+                                }
 
                                 if (sheetContext.mounted) {
                                   Navigator.pop(sheetContext);
@@ -315,8 +347,12 @@ class _SportchilarPageState extends State<SportchilarPage> {
                                 _qaytaYuklash();
                                 if (mounted) {
                                   ScaffoldMessenger.of(this.context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Sportchi muvaffaqiyatli qo‘shildi!'),
+                                    SnackBar(
+                                      content: Text(
+                                        tahrirlashRejimi
+                                            ? 'Ma’lumotlar yangilandi!'
+                                            : 'Sportchi muvaffaqiyatli qo‘shildi!',
+                                      ),
                                     ),
                                   );
                                 }
@@ -344,7 +380,11 @@ class _SportchilarPageState extends State<SportchilarPage> {
                               ),
                             )
                           : const Icon(Icons.save),
-                      label: Text(saqlanmoqda ? 'Saqlanmoqda...' : 'Saqlash'),
+                      label: Text(
+                        saqlanmoqda
+                            ? 'Saqlanmoqda...'
+                            : (tahrirlashRejimi ? 'Yangilash' : 'Saqlash'),
+                      ),
                     ),
                   ],
                 ),
@@ -354,6 +394,57 @@ class _SportchilarPageState extends State<SportchilarPage> {
         );
       },
     );
+  }
+
+  // Sportchini o'chirishni tasdiqlash oynasi
+  Future<void> _sportchiniOchirish(Map<String, dynamic> row) async {
+    final ism = _asosiySarlavha(row);
+
+    final tasdiqlandi = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Sportchini o‘chirish'),
+          content: Text('«$ism» ni ro‘yxatdan o‘chirmoqchimisiz?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Bekor qilish'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red.shade700,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('O‘chirish'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (tasdiqlandi != true) return;
+
+    try {
+      await Supabase.instance.client
+          .from('karate_club')
+          .delete()
+          .eq('id', row['id']);
+
+      _qaytaYuklash();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('«$ism» o‘chirildi')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('O‘chirishda xatolik: $e')),
+        );
+      }
+    }
   }
 
   @override
@@ -370,7 +461,7 @@ class _SportchilarPageState extends State<SportchilarPage> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _sportchiQoshishOynasi,
+        onPressed: () => _sportchiFormasiOynasi(),
         backgroundColor: Colors.red.shade700,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
@@ -421,6 +512,7 @@ class _SportchilarPageState extends State<SportchilarPage> {
 
               return Card(
                 child: ListTile(
+                  onTap: () => _sportchiFormasiOynasi(mavjudSportchi: row),
                   leading: const CircleAvatar(
                     child: Icon(Icons.sports_martial_arts),
                   ),
@@ -429,6 +521,22 @@ class _SportchilarPageState extends State<SportchilarPage> {
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   subtitle: tavsif.isNotEmpty ? Text(tavsif) : null,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.edit, color: Colors.blueGrey),
+                        tooltip: 'Tahrirlash',
+                        onPressed: () =>
+                            _sportchiFormasiOynasi(mavjudSportchi: row),
+                      ),
+                      IconButton(
+                        icon: Icon(Icons.delete_outline, color: Colors.red.shade700),
+                        tooltip: 'O‘chirish',
+                        onPressed: () => _sportchiniOchirish(row),
+                      ),
+                    ],
+                  ),
                 ),
               );
             },
