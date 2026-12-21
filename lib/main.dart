@@ -159,9 +159,13 @@ class SportchilarPage extends StatefulWidget {
 }
 
 class _SportchilarPageState extends State<SportchilarPage> {
-  late Future<List> _malumotlarFuture;
+  bool _yuklanmoqda = true;
+  String? _xato;
+  List _barchaSportchilar = [];
+  String _qidiruvMatni = '';
+  String _tanlanganFiltrBelbog = 'Barchasi';
 
-  final List<String> _belbogTurlari = [
+  final List _belbogTurlari = [
     'Oq',
     'Sariq',
     'To‘q sariq',
@@ -174,21 +178,31 @@ class _SportchilarPageState extends State<SportchilarPage> {
   @override
   void initState() {
     super.initState();
-    _malumotlarFuture = _malumotlarniYuklash();
+    _malumotlarniYuklash();
   }
 
-  Future<List> _malumotlarniYuklash() async {
-    final data = await Supabase.instance.client
-        .from('karate_club')
-        .select()
-        .order('id', ascending: false);
-    return List.from(data);
-  }
-
-  void _qaytaYuklash() {
+  Future<void> _malumotlarniYuklash() async {
     setState(() {
-      _malumotlarFuture = _malumotlarniYuklash();
+      _yuklanmoqda = true;
+      _xato = null;
     });
+    try {
+      final data = await Supabase.instance.client
+          .from('karate_club')
+          .select()
+          .order('id', ascending: false);
+      if (!mounted) return;
+      setState(() {
+        _barchaSportchilar = List.from(data);
+        _yuklanmoqda = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _xato = e.toString();
+        _yuklanmoqda = false;
+      });
+    }
   }
 
   String _asosiySarlavha(Map row) {
@@ -202,7 +216,7 @@ class _SportchilarPageState extends State<SportchilarPage> {
   }
 
   String _qoshimchaMalumot(Map row) {
-    final qismlar = <String>[];
+    final qismlar = [];
     if (row['belbog'] != null && row['belbog'].toString().trim().isNotEmpty) {
       qismlar.add('Belbog‘: ${row['belbog']}');
     }
@@ -283,7 +297,7 @@ class _SportchilarPageState extends State<SportchilarPage> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
+                    DropdownButtonFormField(
                       value: tanlanganBelbog,
                       decoration: const InputDecoration(
                         labelText: 'Belbog‘ rangi',
@@ -292,13 +306,13 @@ class _SportchilarPageState extends State<SportchilarPage> {
                       ),
                       items: _belbogTurlari.map((belbog) {
                         return DropdownMenuItem(
-                          value: belbog,
-                          child: Text(belbog),
+                          value: belbog.toString(),
+                          child: Text(belbog.toString()),
                         );
                       }).toList(),
                       onChanged: (yangi) {
                         if (yangi != null) {
-                          setModalState(() => tanlanganBelbog = yangi);
+                          setModalState(() => tanlanganBelbog = yangi.toString());
                         }
                       },
                     ),
@@ -376,7 +390,7 @@ class _SportchilarPageState extends State<SportchilarPage> {
                                 if (sheetContext.mounted) {
                                   Navigator.pop(sheetContext);
                                 }
-                                _qaytaYuklash();
+                                _malumotlarniYuklash();
                                 if (mounted) {
                                   ScaffoldMessenger.of(this.context).showSnackBar(
                                     SnackBar(
@@ -431,7 +445,7 @@ class _SportchilarPageState extends State<SportchilarPage> {
   Future<void> _sportchiniOchirish(Map row) async {
     final ism = _asosiySarlavha(row);
 
-    final tasdiqlandi = await showDialog<bool>(
+    final tasdiqlandi = await showDialog(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
@@ -463,7 +477,7 @@ class _SportchilarPageState extends State<SportchilarPage> {
           .delete()
           .eq('id', row['id']);
 
-      _qaytaYuklash();
+      _malumotlarniYuklash();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('«$ism» o‘chirildi')),
@@ -480,12 +494,23 @@ class _SportchilarPageState extends State<SportchilarPage> {
 
   @override
   Widget build(BuildContext context) {
+    final filtrlangan = _barchaSportchilar.where((row) {
+      final ism = _asosiySarlavha(row).toLowerCase();
+      final belbog = (row['belbog'] ?? '').toString();
+      final ismMos = ism.contains(_qidiruvMatni.toLowerCase());
+      final belbogMos = _tanlanganFiltrBelbog == 'Barchasi' ||
+          belbog == _tanlanganFiltrBelbog;
+      return ismMos && belbogMos;
+    }).toList();
+
+    final filtrTurlari = ['Barchasi', ..._belbogTurlari];
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sportchilar'),
+        title: Text('Sportchilar (${filtrlangan.length})'),
         actions: [
           IconButton(
-            onPressed: _qaytaYuklash,
+            onPressed: _malumotlarniYuklash,
             icon: const Icon(Icons.refresh),
             tooltip: 'Yangilash',
           ),
@@ -498,81 +523,122 @@ class _SportchilarPageState extends State<SportchilarPage> {
         icon: const Icon(Icons.add),
         label: const Text('Qo‘shish'),
       ),
-      body: FutureBuilder<List>(
-        future: _malumotlarFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Xatolik: ${snapshot.error}',
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 12),
-                    ElevatedButton(
-                      onPressed: _qaytaYuklash,
-                      child: const Text('Qayta urinish'),
-                    ),
-                  ],
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+            child: TextField(
+              onChanged: (qiymat) => setState(() => _qidiruvMatni = qiymat),
+              decoration: InputDecoration(
+                hintText: 'Ism-familiya bo‘yicha qidirish...',
+                prefixIcon: const Icon(Icons.search),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
                 ),
+                contentPadding: const EdgeInsets.symmetric(vertical: 0),
               ),
-            );
-          }
-
-          final yozuvlar = snapshot.data ?? [];
-          if (yozuvlar.isEmpty) {
-            return const Center(
-              child: Text('Hozircha sportchilar yo‘q. "+" tugmasini bosing.'),
-            );
-          }
-
-          return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
-            itemCount: yozuvlar.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 10),
-            itemBuilder: (context, index) {
-              final row = yozuvlar[index];
-              final tavsif = _qoshimchaMalumot(row);
-
-              return Card(
-                child: ListTile(
-                  onTap: () => _sportchiFormasiOynasi(mavjudSportchi: row),
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.sports_martial_arts),
+            ),
+          ),
+          SizedBox(
+            height: 44,
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              scrollDirection: Axis.horizontal,
+              itemCount: filtrTurlari.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, i) {
+                final b = filtrTurlari[i].toString();
+                final tanlangan = _tanlanganFiltrBelbog == b;
+                return ChoiceChip(
+                  label: Text(b),
+                  selected: tanlangan,
+                  selectedColor: Colors.red.shade700,
+                  labelStyle: TextStyle(
+                    color: tanlangan ? Colors.white : Colors.black87,
+                    fontWeight: FontWeight.w600,
                   ),
-                  title: Text(
-                    _asosiySarlavha(row),
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: tavsif.isNotEmpty ? Text(tavsif) : null,
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.edit, color: Colors.blueGrey),
-                        tooltip: 'Tahrirlash',
-                        onPressed: () =>
-                            _sportchiFormasiOynasi(mavjudSportchi: row),
-                      ),
-                      IconButton(
-                        icon: Icon(Icons.delete_outline, color: Colors.red.shade700),
-                        tooltip: 'O‘chirish',
-                        onPressed: () => _sportchiniOchirish(row),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          );
-        },
+                  onSelected: (_) => setState(() => _tanlanganFiltrBelbog = b),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 6),
+          Expanded(
+            child: _yuklanmoqda
+                ? const Center(child: CircularProgressIndicator())
+                : _xato != null
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text('Xatolik: $_xato', textAlign: TextAlign.center),
+                              const SizedBox(height: 12),
+                              ElevatedButton(
+                                onPressed: _malumotlarniYuklash,
+                                child: const Text('Qayta urinish'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : filtrlangan.isEmpty
+                        ? const Center(
+                            child: Text('Mos sportchi topilmadi.'),
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
+                            itemCount: filtrlangan.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 8),
+                            itemBuilder: (context, index) {
+                              final row = filtrlangan[index];
+                              final tavsif = _qoshimchaMalumot(row);
+
+                              return Card(
+                                child: ListTile(
+                                  onTap: () =>
+                                      _sportchiFormasiOynasi(mavjudSportchi: row),
+                                  leading: const CircleAvatar(
+                                    child: Icon(Icons.sports_martial_arts),
+                                  ),
+                                  title: Text(
+                                    _asosiySarlavha(row),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  subtitle:
+                                      tavsif.isNotEmpty ? Text(tavsif) : null,
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        icon: const Icon(
+                                          Icons.edit,
+                                          color: Colors.blueGrey,
+                                        ),
+                                        onPressed: () => _sportchiFormasiOynasi(
+                                          mavjudSportchi: row,
+                                        ),
+                                      ),
+                                      IconButton(
+                                        icon: Icon(
+                                          Icons.delete_outline,
+                                          color: Colors.red.shade700,
+                                        ),
+                                        onPressed: () =>
+                                            _sportchiniOchirish(row),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+          ),
+        ],
       ),
     );
   }
@@ -598,7 +664,17 @@ class _DavomatPageState extends State<DavomatPage> {
     super.initState();
     _malumotlarniYuklash();
   }
-
+  Future<void> _barchaniKeldiBelgilash() async {
+    for (final sportchi in _sportchilar) {
+      await _holatBelgilash(sportchi, 'Keldi');
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Barcha sportchilar "Keldi" deb belgilandi!')),
+      );
+    }
+  }
+  
   String _sanaMatni(DateTime dt) {
     final yil = dt.year.toString().padLeft(4, '0');
     final oy = dt.month.toString().padLeft(2, '0');
@@ -734,11 +810,17 @@ class _DavomatPageState extends State<DavomatPage> {
       if (v['holat'] == 'Keldi') kelganlarSoni++;
       if (v['holat'] == 'Kelmadi') kelmaganlarSoni++;
     }
-
+              
     return Scaffold(
       appBar: AppBar(
         title: const Text('Davomat'),
         actions: [
+                    IconButton(
+            onPressed: _sportchilar.isEmpty ? null : _barchaniKeldiBelgilash,
+            icon: const Icon(Icons.done_all),
+            tooltip: 'Barchani Keldi belgilash',
+          ),
+          
           IconButton(
             onPressed: _malumotlarniYuklash,
             icon: const Icon(Icons.refresh),
