@@ -13,7 +13,57 @@ class FaceService {
   static Future<void> initModel() async {
     _interpreter ??= await Interpreter.fromAsset('assets/mobilefacenet.tflite');
   }
+  /// Jonli kamera kadrlaridan (File) to'g'ridan-to'g'ri yuz kodini olish
+  static Future<List<double>?> rasmdanYuzKodiOlish(File rasmFayli) async {
+    await initModel();
 
+    final inputImage = InputImage.fromFile(rasmFayli);
+    final faceDetector = FaceDetector(
+      options: FaceDetectorOptions(performanceMode: FaceDetectorMode.fast),
+    );
+
+    final faces = await faceDetector.processImage(inputImage);
+    await faceDetector.close();
+
+    if (faces.isEmpty) return null;
+
+    final bytes = await rasmFayli.readAsBytes();
+    final fullImage = img.decodeImage(bytes);
+    if (fullImage == null) return null;
+
+    final rect = faces.first.boundingBox;
+    final x = rect.left.toInt().clamp(0, fullImage.width - 1);
+    final y = rect.top.toInt().clamp(0, fullImage.height - 1);
+    final w = rect.width.toInt().clamp(1, fullImage.width - x);
+    final h = rect.height.toInt().clamp(1, fullImage.height - y);
+
+    final cropped = img.copyCrop(fullImage, x: x, y: y, width: w, height: h);
+    final resized = img.copyResize(cropped, width: 112, height: 112);
+
+    final input = List.generate(
+      1,
+      (_) => List.generate(
+        112,
+        (py) => List.generate(112, (px) {
+          final pixel = resized.getPixel(px, py);
+          return [
+            (pixel.r - 127.5) / 128.0,
+            (pixel.g - 127.5) / 128.0,
+            (pixel.b - 127.5) / 128.0,
+          ];
+        }),
+      ),
+    );
+
+    final output = List.generate(1, (_) => List.filled(192, 0.0));
+    _interpreter!.run(input, output);
+
+    final raw = List<double>.from(output[0]);
+    final norm = sqrt(raw.fold<double>(0.0, (sum, v) => sum + v * v));
+    if (norm == 0) return raw;
+    return raw.map((v) => v / norm).toList();
+  }
+  
   /// Kameradan rasm olib, yuzning 192 ta raqamli vektor kodini qaytaradi
   static Future<List<double>?> kameradanYuzKodiOlish() async {
     await initModel();
