@@ -32,7 +32,12 @@ jobs:
         run: flutter pub get
       - name: Generate missing Android resources
         run: flutter create . --platforms=android --project-name karate_nazorat
-        
+      - name: Fix R8 for TensorFlow
+        run: |
+          echo "-dontwarn org.tensorflow.lite.**" >> android/app/proguard-rules.pro
+          echo "-keep class org.tensorflow.lite.** { *; }" >> android/app/proguard-rules.pro
+          sed -i 's/signingConfigs.debug/signingConfigs.debug\n            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"/g' android/app/build.gradle
+          
       - name: Build APK
         run: flutter build apk --release --no-shrink
       - name: Upload APK artifact
