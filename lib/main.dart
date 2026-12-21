@@ -126,7 +126,7 @@ class SportchilarPage extends StatefulWidget {
 }
 
 class _SportchilarPageState extends State<SportchilarPage> {
-  late Future<List<dynamic>> _malumotlarFuture;
+  late Future<List> _malumotlarFuture;
 
   final List<String> _belbogTurlari = [
     'Oq',
@@ -144,12 +144,12 @@ class _SportchilarPageState extends State<SportchilarPage> {
     _malumotlarFuture = _malumotlarniYuklash();
   }
 
-  Future<List<dynamic>> _malumotlarniYuklash() async {
+  Future<List> _malumotlarniYuklash() async {
     final data = await Supabase.instance.client
         .from('karate_club')
         .select()
         .order('id', ascending: false);
-    return List<dynamic>.from(data);
+    return List.from(data);
   }
 
   void _qaytaYuklash() {
@@ -158,7 +158,7 @@ class _SportchilarPageState extends State<SportchilarPage> {
     });
   }
 
-  String _asosiySarlavha(Map<String, dynamic> row) {
+  String _asosiySarlavha(Map row) {
     for (final kalit in ['ism_familiya', 'full_name', 'ism', 'name', 'title']) {
       final qiymat = row[kalit];
       if (qiymat != null && qiymat.toString().trim().isNotEmpty) {
@@ -168,7 +168,7 @@ class _SportchilarPageState extends State<SportchilarPage> {
     return 'Yozuv #${row['id'] ?? ''}';
   }
 
-  String _qoshimchaMalumot(Map<String, dynamic> row) {
+  String _qoshimchaMalumot(Map row) {
     final qismlar = <String>[];
     if (row['belbog'] != null && row['belbog'].toString().trim().isNotEmpty) {
       qismlar.add('Belbog‘: ${row['belbog']}');
@@ -182,7 +182,7 @@ class _SportchilarPageState extends State<SportchilarPage> {
     return qismlar.join(' • ');
   }
 
-  void _sportchiFormasiOynasi({Map<String, dynamic>? mavjudSportchi}) {
+  void _sportchiFormasiOynasi({Map? mavjudSportchi}) {
     final tahrirlashRejimi = mavjudSportchi != null;
 
     final ismController = TextEditingController(
@@ -321,7 +321,7 @@ class _SportchilarPageState extends State<SportchilarPage> {
 
                               setModalState(() => saqlanmoqda = true);
 
-                              final malumot = <String, dynamic>{
+                              final malumot = {
                                 'ism_familiya': ism,
                                 'belbog': tanlanganBelbog,
                                 'yosh': yosh,
@@ -395,7 +395,7 @@ class _SportchilarPageState extends State<SportchilarPage> {
     );
   }
 
-  Future<void> _sportchiniOchirish(Map<String, dynamic> row) async {
+  Future<void> _sportchiniOchirish(Map row) async {
     final ism = _asosiySarlavha(row);
 
     final tasdiqlandi = await showDialog<bool>(
@@ -465,7 +465,7 @@ class _SportchilarPageState extends State<SportchilarPage> {
         icon: const Icon(Icons.add),
         label: const Text('Qo‘shish'),
       ),
-      body: FutureBuilder<List<dynamic>>(
+      body: FutureBuilder<List>(
         future: _malumotlarFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -545,309 +545,7 @@ class _SportchilarPageState extends State<SportchilarPage> {
   }
 }
 
- class DavomatPage extends StatefulWidget {
-  const DavomatPage({super.key});
-
-  @override
-  State<DavomatPage> createState() => _DavomatPageState();
-}
-
-class _DavomatPageState extends State<DavomatPage> {
-  DateTime _tanlanganSana = DateTime.now();
-  bool _yuklanmoqda = true;
-  String? _xato;
-
-  List> _sportchilar = [];
-  Map<int, Map<String, dynamic>> _kunlikDavomat = {};
-
-  @override
-  void initState() {
-    super.initState();
-    _malumotlarniYuklash();
-  }
-
-  String _sanaMatni(DateTime dt) {
-    final yil = dt.year.toString().padLeft(4, '0');
-    final oy = dt.month.toString().padLeft(2, '0');
-    final kun = dt.day.toString().padLeft(2, '0');
-    return '$yil-$oy-$kun';
-  }
-
-  String _chiroyliSana(DateTime dt) {
-    final kun = dt.day.toString().padLeft(2, '0');
-    final oy = dt.month.toString().padLeft(2, '0');
-    return '$kun.$oy.${dt.year}';
-  }
-
-  Future<void> _malumotlarniYuklash() async {
-    setState(() {
-      _yuklanmoqda = true;
-      _xato = null;
-    });
-
-    try {
-      final client = Supabase.instance.client;
-      final sanaStr = _sanaMatni(_tanlanganSana);
-
-      final sportchilarData = await client
-          .from('karate_club')
-          .select()
-          .order('ism_familiya', ascending: true);
-
-      final davomatData = await client
-          .from('davomat')
-          .select()
-          .eq('sana', sanaStr);
-
-      final holatXaritasi = <int, Map<String, dynamic>>{};
-      for (final d in davomatData) {
-        final sId = d['sportchi_id'];
-        if (sId is int) {
-          holatXaritasi[sId] = Map<String, dynamic>.from(d);
-        } else if (sId != null) {
-          final parsed = int.tryParse(sId.toString());
-          if (parsed != null) {
-            holatXaritasi[parsed] = Map<String, dynamic>.from(d);
-          }
-        }
-      }
-
-      if (!mounted) return;
-      setState(() {
-        _sportchilar = List>.from(sportchilarData);
-        _kunlikDavomat = holatXaritasi;
-        _yuklanmoqda = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _xato = e.toString();
-        _yuklanmoqda = false;
-      });
-    }
-  }
-
-  Future<void> _sanaTanlash() async {
-    final tanlangan = await showDatePicker(
-      context: context,
-      initialDate: _tanlanganSana,
-      firstDate: DateTime(2024),
-      lastDate: DateTime(2030),
-    );
-    if (tanlangan != null && tanlangan != _tanlanganSana) {
-      setState(() => _tanlanganSana = tanlangan);
-      _malumotlarniYuklash();
-    }
-  }
-
-  Future<void> _holatBelgilash(
-    Map<String, dynamic> sportchi,
-    String yangiHolat,
-  ) async {
-    final int sportchiId = sportchi['id'] is int
-        ? sportchi['id']
-        : int.parse(sportchi['id'].toString());
-    final String ism =
-        (sportchi['ism_familiya'] ?? 'Sportchi #$sportchiId').toString();
-    final String sanaStr = _sanaMatni(_tanlanganSana);
-    final mavjudYozuv = _kunlikDavomat[sportchiId];
-
-    setState(() {
-      _kunlikDavomat[sportchiId] = {
-        ...?mavjudYozuv,
-        'sportchi_id': sportchiId,
-        'ism_familiya': ism,
-        'sana': sanaStr,
-        'holat': yangiHolat,
-      };
-    });
-
-    try {
-      final client = Supabase.instance.client;
-      if (mavjudYozuv != null && mavjudYozuv['id'] != null) {
-        await client
-            .from('davomat')
-            .update({'holat': yangiHolat, 'ism_familiya': ism})
-            .eq('id', mavjudYozuv['id']);
-      } else {
-        final kiritilgan = await client
-            .from('davomat')
-            .insert({
-              'sportchi_id': sportchiId,
-              'ism_familiya': ism,
-              'sana': sanaStr,
-              'holat': yangiHolat,
-            })
-            .select()
-            .single();
-        if (mounted) {
-          setState(() {
-            _kunlikDavomat[sportchiId] = Map<String, dynamic>.from(kiritilgan);
-          });
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Saqlashda xatolik: $e')),
-        );
-        _malumotlarniYuklash();
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    int kelganlarSoni = 0;
-    int kelmaganlarSoni = 0;
-    for (final v in _kunlikDavomat.values) {
-      if (v['holat'] == 'Keldi') kelganlarSoni++;
-      if (v['holat'] == 'Kelmadi') kelmaganlarSoni++;
-    }
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Davomat'),
-        actions: [
-          IconButton(
-            onPressed: _malumotlarniYuklash,
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Yangilash',
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Container(
-            margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.red.shade50,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.red.shade200),
-            ),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.calendar_today, color: Colors.red.shade700),
-                        const SizedBox(width: 10),
-                        Text(
-                          _chiroyliSana(_tanlanganSana),
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _sanaTanlash,
-                      icon: const Icon(Icons.edit_calendar, size: 18),
-                      label: const Text('Sanani tanlash'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    Text(
-                      'Jami: ${_sportchilar.length}',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    Text(
-                      'Keldi: $kelganlarSoni',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.green.shade800,
-                      ),
-                    ),
-                    Text(
-                      'Kelmadi: $kelmaganlarSoni',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.red.shade800,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: _yuklanmoqda
-                ? const Center(child: CircularProgressIndicator())
-                : _xato != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'Xatolik: $_xato',
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 12),
-                              ElevatedButton(
-                                onPressed: _malumotlarniYuklash,
-                                child: const Text('Qayta urinish'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                    : _sportchilar.isEmpty
-                        ? const Center(
-                            child: Text(
-                              'Avval "Sportchilar" bo‘limidan sportchi qo‘shing.',
-                            ),
-                          )
-                        : ListView.separated(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                            itemCount: _sportchilar.length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(height: 8),
-                            itemBuilder: (context, index) {
-                              final sportchi = _sportchilar[index];
-                              final int sportchiId = sportchi['id'] is int
-                                  ? sportchi['id']
-                                  : int.parse(sportchi['id'].toString());
-                              final String ism =
-                                  (sportchi['ism_familiya'] ?? 'Sportchi')
-                                      .toString();
-                              final String belbog =
-                                  (sportchi['belbog'] ?? '').toString();
-                              final String? holat =
-                                  _kunlikDavomat[sportchiId]?['holat']
-                                      ?.toString();
-
-                              return Card(
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 10,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              ism,
-                                              style: const TextStyle(
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                            if (belbog.isNotEmpty)
-                                class DavomatPage extends StatefulWidget {
+class DavomatPage extends StatefulWidget {
   const DavomatPage({super.key});
 
   @override
@@ -881,7 +579,7 @@ class _DavomatPageState extends State<DavomatPage> {
     return '$kun.$oy.${dt.year}';
   }
 
-  Future<void> _malumotlarniYuklash() async {
+    Future<void> _malumotlarniYuklash() async {
     setState(() {
       _yuklanmoqda = true;
       _xato = null;
@@ -942,10 +640,7 @@ class _DavomatPageState extends State<DavomatPage> {
     }
   }
 
-  Future<void> _holatBelgilash(
-    Map sportchi,
-    String yangiHolat,
-  ) async {
+  Future<void> _holatBelgilash(Map sportchi, String yangiHolat) async {
     final int sportchiId = sportchi['id'] is int
         ? sportchi['id']
         : int.parse(sportchi['id'].toString());
@@ -1198,4 +893,3 @@ class _DavomatPageState extends State<DavomatPage> {
     );
   }
 }
-                                            
