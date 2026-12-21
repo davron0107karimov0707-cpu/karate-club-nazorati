@@ -23,7 +23,11 @@ jobs:
         with:
           flutter-version: '3.24.0'
           channel: 'stable'
-
+      - name: Download FaceNet model
+        run: |
+          mkdir -p assets
+          curl -L -o assets/mobilefacenet.tflite https://github.com/MCarlomagno/FaceRecognitionAuth/raw/master/assets/mobilefacenet.tflite
+          
       - name: Install dependencies
         run: flutter pub get
       - name: Generate missing Android resources
