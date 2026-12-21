@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'face_service.dart';
+import 'face_scanner_page.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -168,7 +169,16 @@ class _SportchilarPageState extends State<SportchilarPage> {
   String _tanlanganFiltrBelbog = 'Barchasi';
   Future<void> _yuzniSaqlash(Map<String, dynamic> sportchi) async {
     try {
-      final yuzKodi = await FaceService.kameradanYuzKodiOlish();
+            final yuzKodi = await Navigator.push<List<double>>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => FaceScannerPage(
+            roYxatgaOlishRejimi: true,
+            sportchiIsmi: sportchi['ism']?.toString(),
+          ),
+        ),
+      );
+      
       if (yuzKodi == null) return;
 
       await Supabase.instance.client
@@ -702,44 +712,21 @@ class _DavomatPageState extends State<DavomatPage> {
 
   List _sportchilar = [];
   Map _kunlikDavomat = {};
-  Future<void> _kameraOrqaliDavomat() async {
-    try {
-      final joriyYuz = await FaceService.kameradanYuzKodiOlish();
-      if (joriyYuz == null) return;
-
-      final topilgan = FaceService.engMosSportchiniTop(joriyYuz, _sportchilar);
-
-      if (topilgan == null) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Yuz tanilmadi! Avval sportchining yuzini saqlang.'),
-              backgroundColor: Colors.orange,
-            ),
-          );
-        }
-        return;
-      }
-
-      await _holatBelgilash(topilgan, 'Keldi');
-
-      if (mounted) {
-        final ism = topilgan['ism_familiya'] ?? topilgan['ism'] ?? 'Sportchi';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('✅ $ism aniqlandi va "Keldi" belgilandi!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Xatolik: $e'), backgroundColor: Colors.red),
-        );
-      }
+    Future<void> _kameraOrqaliDavomat() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FaceScannerPage(
+          roYxatgaOlishRejimi: false,
+          sportchilar: _sportchilar,
+          onSportchiTopildi: (topilgan) async {
+            await _holatBelgilash(topilgan, 'Keldi');
+          },
+        ),
+      ),
+    );
     }
-  }
+  
   
   @override
   void initState() {
