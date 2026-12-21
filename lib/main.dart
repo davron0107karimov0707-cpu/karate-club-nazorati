@@ -182,7 +182,6 @@ class _SportchilarPageState extends State<SportchilarPage> {
     return qismlar.join(' • ');
   }
 
-  // Yangi sportchi qo'shish va mavjud sportchini tahrirlash oynasi
   void _sportchiFormasiOynasi({Map<String, dynamic>? mavjudSportchi}) {
     final tahrirlashRejimi = mavjudSportchi != null;
 
@@ -396,7 +395,6 @@ class _SportchilarPageState extends State<SportchilarPage> {
     );
   }
 
-  // Sportchini o'chirishni tasdiqlash oynasi
   Future<void> _sportchiniOchirish(Map<String, dynamic> row) async {
     final ism = _asosiySarlavha(row);
 
@@ -547,16 +545,28 @@ class _SportchilarPageState extends State<SportchilarPage> {
   }
 }
 
-class DavomatPage extends StatelessWidget {
+class DavomatPage extends StatefulWidget {
   const DavomatPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Davomat')),
-      body: const Center(
-        child: Text('Davomat nazorati shu yerda bo‘ladi'),
-      ),
-    );
-  }
+  State<DavomatPage> createState() => _DavomatPageState();
 }
+
+class _DavomatPageState extends State<DavomatPage> {
+  DateTime _tanlanganSana = DateTime.now();
+  bool _yuklanmoqda = true;
+  String? _xato;
+
+  List> _sportchilar = [];
+  Map<int, Map<String, dynamic>> _kunlikDavomat = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _malumotlarniYuklash();
+  }
+
+  String _sanaMatni(DateTime dt) {
+    final yil = dt.year.toString().padLeft(4, '0');
+    final oy = dt.month.to
+      
