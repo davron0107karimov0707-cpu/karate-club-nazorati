@@ -110,6 +110,22 @@ class HomeScreen extends StatelessWidget {
                   label: const Text('Davomat'),
                 ),
               ),
+                            const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const HisobotPage(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.bar_chart),
+                  label: const Text('Oylik Hisobot'),
+                ),
+              ),
             ],
           ),
         ),
@@ -880,6 +896,313 @@ class _DavomatPageState extends State<DavomatPage> {
                                         ),
                                         onSelected: (_) => _holatBelgilash(
                                             sportchi, 'Kelmadi'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+class HisobotPage extends StatefulWidget {
+  const HisobotPage({super.key});
+
+  @override
+  State<HisobotPage> createState() => _HisobotPageState();
+}
+
+class _HisobotPageState extends State<HisobotPage> {
+  DateTime _tanlanganOy = DateTime(DateTime.now().year, DateTime.now().month);
+  bool _yuklanmoqda = true;
+  String? _xato;
+
+  List _sportchilar = [];
+  List _oylikYozuvlar = [];
+
+  final List _oyNomlari = [
+    'Yanvar',
+    'Fevral',
+    'Mart',
+    'Aprel',
+    'May',
+    'Iyun',
+    'Iyul',
+    'Avgust',
+    'Sentabr',
+    'Oktabr',
+    'Noyabr',
+    'Dekabr',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _hisobotniYuklash();
+  }
+
+  String _sanaFormat(DateTime dt) {
+    final y = dt.year.toString().padLeft(4, '0');
+    final m = dt.month.toString().padLeft(2, '0');
+    final d = dt.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  Future<void> _hisobotniYuklash() async {
+    setState(() {
+      _yuklanmoqda = true;
+      _xato = null;
+    });
+
+    try {
+      final client = Supabase.instance.client;
+      final oyBoshi = DateTime(_tanlanganOy.year, _tanlanganOy.month, 1);
+      final keyingiOyBoshi =
+          DateTime(_tanlanganOy.year, _tanlanganOy.month + 1, 1);
+
+      final sportchilarData = await client
+          .from('karate_club')
+          .select()
+          .order('ism_familiya', ascending: true);
+
+      final davomatData = await client
+          .from('davomat')
+          .select()
+          .gte('sana', _sanaFormat(oyBoshi))
+          .lt('sana', _sanaFormat(keyingiOyBoshi));
+
+      if (!mounted) return;
+      setState(() {
+        _sportchilar = List.from(sportchilarData);
+        _oylikYozuvlar = List.from(davomatData);
+        _yuklanmoqda = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _xato = e.toString();
+        _yuklanmoqda = false;
+      });
+    }
+  }
+
+  void _oyniOzgartirish(int farq) {
+    setState(() {
+      _tanlanganOy = DateTime(_tanlanganOy.year, _tanlanganOy.month + farq);
+    });
+    _hisobotniYuklash();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final oyNomi = '${_oyNomlari[_tanlanganOy.month - 1]} ${_tanlanganOy.year}';
+
+    final mashgulotKunlari = {};
+    for (final y in _oylikYozuvlar) {
+      if (y['sana'] != null) {
+        mashgulotKunlari[y['sana'].toString()] = true;
+      }
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Oylik Davomat Hisoboti'),
+        actions: [
+          IconButton(
+            onPressed: _hisobotniYuklash,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Yangilash',
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Container(
+            margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.red.shade50,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.red.shade200),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    IconButton(
+                      onPressed: () => _oyniOzgartirish(-1),
+                      icon: const Icon(Icons.chevron_left, size: 28),
+                      tooltip: 'Oldingi oy',
+                    ),
+                    Text(
+                      oyNomi,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => _oyniOzgartirish(1),
+                      icon: const Icon(Icons.chevron_right, size: 28),
+                      tooltip: 'Keyingi oy',
+                    ),
+                  ],
+                ),
+                Text(
+                  'O‘tkazilgan mashg‘ulot kunlari: ${mashgulotKunlari.length} kun',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey.shade800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _yuklanmoqda
+                ? const Center(child: CircularProgressIndicator())
+                : _xato != null
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text('Xatolik: $_xato', textAlign: TextAlign.center),
+                              const SizedBox(height: 12),
+                              ElevatedButton(
+                                onPressed: _hisobotniYuklash,
+                                child: const Text('Qayta urinish'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : _sportchilar.isEmpty
+                        ? const Center(
+                            child: Text('Sportchilar ro‘yxati bo‘sh.'),
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                            itemCount: _sportchilar.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 8),
+                            itemBuilder: (context, index) {
+                              final sportchi = _sportchilar[index];
+                              final sId = sportchi['id'].toString();
+                              final ism =
+                                  (sportchi['ism_familiya'] ?? 'Sportchi')
+                                      .toString();
+                              final belbog =
+                                  (sportchi['belbog'] ?? '').toString();
+
+                              int keldi = 0;
+                              int kelmadi = 0;
+                              for (final y in _oylikYozuvlar) {
+                                if (y['sportchi_id'].toString() == sId) {
+                                  if (y['holat'] == 'Keldi') keldi++;
+                                  if (y['holat'] == 'Kelmadi') kelmadi++;
+                                }
+                              }
+
+                              final jami = keldi + kelmadi;
+                              final foiz =
+                                  jami > 0 ? ((keldi / jami) * 100).round() : 0;
+
+                              Color foizRangi = Colors.grey;
+                              if (jami > 0) {
+                                if (foiz >= 80) {
+                                  foizRangi = Colors.green.shade700;
+                                } else if (foiz >= 50) {
+                                  foizRangi = Colors.orange.shade800;
+                                } else {
+                                  foizRangi = Colors.red.shade700;
+                                }
+                              }
+
+                              return Card(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(14),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              ism,
+                                              style: const TextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: foizRangi.withOpacity(0.12),
+                                              borderRadius:
+                                                  BorderRadius.circular(20),
+                                            ),
+                                            child: Text(
+                                              '$foiz%',
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                color: foizRangi,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      if (belbog.isNotEmpty) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          'Belbog‘: $belbog',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            color: Colors.grey.shade700,
+                                          ),
+                                        ),
+                                      ],
+                                      const SizedBox(height: 10),
+                                      LinearProgressIndicator(
+                                        value: jami > 0 ? keldi / jami : 0,
+                                        backgroundColor: Colors.grey.shade200,
+                                        color: foizRangi,
+                                        minHeight: 6,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            'Keldi: $keldi kun',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              color: Colors.green.shade800,
+                                            ),
+                                          ),
+                                          Text(
+                                            'Kelmadi: $kelmadi kun',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              color: Colors.red.shade800,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),
