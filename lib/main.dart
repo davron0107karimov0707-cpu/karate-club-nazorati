@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'face_service.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -164,7 +166,34 @@ class _SportchilarPageState extends State<SportchilarPage> {
   List _barchaSportchilar = [];
   String _qidiruvMatni = '';
   String _tanlanganFiltrBelbog = 'Barchasi';
+  Future<void> _yuzniSaqlash(Map<String, dynamic> sportchi) async {
+    try {
+      final yuzKodi = await FaceService.kameradanYuzKodiOlish();
+      if (yuzKodi == null) return;
 
+      await Supabase.instance.client
+          .from('karate_club')
+          .update({'yuz_kodi': jsonEncode(yuzKodi)})
+          .eq('id', sportchi['id']);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${sportchi['ism']}ning yuzi muvaffaqiyatli saqlandi!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        _malumotlarniYuklash();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Xatolik: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+  
   final List _belbogTurlari = [
     'Oq',
     'Sariq',
@@ -614,6 +643,21 @@ class _SportchilarPageState extends State<SportchilarPage> {
                                   trailing: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
+                                                              IconButton(
+                          icon: Icon(
+                            row['yuz_kodi'] != null &&
+                                    row['yuz_kodi'].toString().isNotEmpty
+                                ? Icons.face
+                                : Icons.add_a_photo,
+                            color: row['yuz_kodi'] != null &&
+                                    row['yuz_kodi'].toString().isNotEmpty
+                                ? Colors.green
+                                : Colors.grey,
+                          ),
+                          tooltip: 'Yuzni saqlash',
+                          onPressed: () => _yuzniSaqlash(row),
+                        ),
+                                      
                                       IconButton(
                                         icon: const Icon(
                                           Icons.edit,
@@ -658,7 +702,45 @@ class _DavomatPageState extends State<DavomatPage> {
 
   List _sportchilar = [];
   Map _kunlikDavomat = {};
+  Future<void> _kameraOrqaliDavomat() async {
+    try {
+      final joriyYuz = await FaceService.kameradanYuzKodiOlish();
+      if (joriyYuz == null) return;
 
+      final topilgan = FaceService.engMosSportchiniTop(joriyYuz, _sportchilar);
+
+      if (topilgan == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Yuz tanilmadi! Avval sportchining yuzini saqlang.'),
+              backgroundColor: Colors.orange,
+            ),
+          );
+        }
+        return;
+      }
+
+      await _holatBelgilash(topilgan, 'Keldi');
+
+      if (mounted) {
+        final ism = topilgan['ism_familiya'] ?? topilgan['ism'] ?? 'Sportchi';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('✅ $ism aniqlandi va "Keldi" belgilandi!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Xatolik: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+  
   @override
   void initState() {
     super.initState();
@@ -815,6 +897,12 @@ class _DavomatPageState extends State<DavomatPage> {
       appBar: AppBar(
         title: const Text('Davomat'),
         actions: [
+                    IconButton(
+            onPressed: _sportchilar.isEmpty ? null : _kameraOrqaliDavomat,
+            icon: const Icon(Icons.face_retouching_natural),
+            tooltip: 'Kamera orqali davomat',
+          ),
+          
                     IconButton(
             onPressed: _sportchilar.isEmpty ? null : _barchaniKeldiBelgilash,
             icon: const Icon(Icons.done_all),
