@@ -126,6 +126,23 @@ class HomeScreen extends StatelessWidget {
                   label: const Text('Oylik Hisobot'),
                 ),
               ),
+                            const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const TolovlarPage(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.payments),
+                  label: const Text('Oylik To‘lovlar'),
+                ),
+              ),
+              
             ],
           ),
         ),
@@ -1205,6 +1222,396 @@ class _HisobotPageState extends State<HisobotPage> {
                                         ],
                                       ),
                                     ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+class TolovlarPage extends StatefulWidget {
+  const TolovlarPage({super.key});
+
+  @override
+  State<TolovlarPage> createState() => _TolovlarPageState();
+}
+
+class _TolovlarPageState extends State<TolovlarPage> {
+  DateTime _tanlanganOy = DateTime(DateTime.now().year, DateTime.now().month);
+  bool _yuklanmoqda = true;
+  String? _xato;
+
+  List _sportchilar = [];
+  Map _oylikTolovlar = {};
+
+  final List _oyNomlari = [
+    'Yanvar',
+    'Fevral',
+    'Mart',
+    'Aprel',
+    'May',
+    'Iyun',
+    'Iyul',
+    'Avgust',
+    'Sentabr',
+    'Oktabr',
+    'Noyabr',
+    'Dekabr',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _malumotlarniYuklash();
+  }
+
+  String _oyKaliti(DateTime dt) {
+    final y = dt.year.toString().padLeft(4, '0');
+    final m = dt.month.toString().padLeft(2, '0');
+    return '$y-$m';
+  }
+
+  String _summaFormat(dynamic son) {
+    final s = (son ?? 0).toString();
+    final buf = StringBuffer();
+    int sanoq = 0;
+    for (int i = s.length - 1; i >= 0; i--) {
+      buf.write(s[i]);
+      sanoq++;
+      if (sanoq % 3 == 0 && i != 0) {
+        buf.write(' ');
+      }
+    }
+    return buf.toString().split('').reversed.join();
+  }
+
+  Future<void> _malumotlarniYuklash() async {
+    setState(() {
+      _yuklanmoqda = true;
+      _xato = null;
+    });
+
+    try {
+      final client = Supabase.instance.client;
+      final oyStr = _oyKaliti(_tanlanganOy);
+
+      final sportchilarData = await client
+          .from('karate_club')
+          .select()
+          .order('ism_familiya', ascending: true);
+
+      final tolovlarData = await client
+          .from('tolovlar')
+          .select()
+          .eq('oy', oyStr);
+
+      final xarita = {};
+      for (final t in tolovlarData) {
+        final sId = t['sportchi_id'].toString();
+        xarita[sId] = Map.from(t);
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _sportchilar = List.from(sportchilarData);
+        _oylikTolovlar = xarita;
+        _yuklanmoqda = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _xato = e.toString();
+        _yuklanmoqda = false;
+      });
+    }
+  }
+
+  void _oyniOzgartirish(int farq) {
+    setState(() {
+      _tanlanganOy = DateTime(_tanlanganOy.year, _tanlanganOy.month + farq);
+    });
+    _malumotlarniYuklash();
+  }
+
+  Future<void> _tolovOynasi(Map sportchi) async {
+    final sIdStr = sportchi['id'].toString();
+    final int sId = int.parse(sIdStr);
+    final ism = (sportchi['ism_familiya'] ?? 'Sportchi').toString();
+    final mavjud = _oylikTolovlar[sIdStr];
+    final oyStr = _oyKaliti(_tanlanganOy);
+    final oyNomi = '${_oyNomlari[_tanlanganOy.month - 1]} ${_tanlanganOy.year}';
+
+    final summaController = TextEditingController(
+      text: mavjud != null ? (mavjud['summa'] ?? '200000').toString() : '200000',
+    );
+
+    await showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(ism),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Oy: $oyNomi'),
+              const SizedBox(height: 12),
+              TextField(
+                controller: summaController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'To‘lov summasi (so‘m)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            if (mavjud != null)
+              TextButton(
+                onPressed: () async {
+                  Navigator.pop(dialogContext);
+                  try {
+                    await Supabase.instance.client
+                        .from('tolovlar')
+                        .delete()
+                        .eq('id', mavjud['id']);
+                    _malumotlarniYuklash();
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Xatolik: $e')),
+                      );
+                    }
+                  }
+                },
+                child: Text(
+                  'Bekor qilish',
+                  style: TextStyle(color: Colors.red.shade700),
+                ),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Yopish'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final tozaMatn =
+                    summaController.text.replaceAll(RegExp(r'[^0-9]'), '');
+                final summa = int.tryParse(tozaMatn) ?? 0;
+                Navigator.pop(dialogContext);
+
+                try {
+                  final client = Supabase.instance.client;
+                  if (mavjud != null) {
+                    await client
+                        .from('tolovlar')
+                        .update({'summa': summa, 'ism_familiya': ism})
+                        .eq('id', mavjud['id']);
+                  } else {
+                    await client.from('tolovlar').insert({
+                      'sportchi_id': sId,
+                      'ism_familiya': ism,
+                      'oy': oyStr,
+                      'summa': summa,
+                    });
+                  }
+                  _malumotlarniYuklash();
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Saqlashda xatolik: $e')),
+                    );
+                  }
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green.shade700,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Saqlash'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final oyNomi = '${_oyNomlari[_tanlanganOy.month - 1]} ${_tanlanganOy.year}';
+
+    int tolaganlar = 0;
+    int jamiSumma = 0;
+    for (final s in _sportchilar) {
+      final t = _oylikTolovlar[s['id'].toString()];
+      if (t != null) {
+        tolaganlar++;
+        jamiSumma += int.tryParse((t['summa'] ?? 0).toString()) ?? 0;
+      }
+    }
+    final tolamaganlar = _sportchilar.length - tolaganlar;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Oylik To‘lovlar'),
+        actions: [
+          IconButton(
+            onPressed: _malumotlarniYuklash,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Yangilash',
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Container(
+            margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.red.shade50,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.red.shade200),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    IconButton(
+                      onPressed: () => _oyniOzgartirish(-1),
+                      icon: const Icon(Icons.chevron_left, size: 28),
+                    ),
+                    Text(
+                      oyNomi,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => _oyniOzgartirish(1),
+                      icon: const Icon(Icons.chevron_right, size: 28),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    Text(
+                      'To‘ladi: $tolaganlar',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.green.shade800,
+                      ),
+                    ),
+                    Text(
+                      'Qarzdor: $tolamaganlar',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.red.shade800,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Jami tushum: ${_summaFormat(jamiSumma)} so‘m',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _yuklanmoqda
+                ? const Center(child: CircularProgressIndicator())
+                : _xato != null
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text('Xatolik: $_xato', textAlign: TextAlign.center),
+                              const SizedBox(height: 12),
+                              ElevatedButton(
+                                onPressed: _malumotlarniYuklash,
+                                child: const Text('Qayta urinish'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : _sportchilar.isEmpty
+                        ? const Center(
+                            child: Text('Sportchilar ro‘yxati bo‘sh.'),
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                            itemCount: _sportchilar.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 8),
+                            itemBuilder: (context, index) {
+                              final sportchi = _sportchilar[index];
+                              final sIdStr = sportchi['id'].toString();
+                              final ism =
+                                  (sportchi['ism_familiya'] ?? 'Sportchi')
+                                      .toString();
+                              final belbog =
+                                  (sportchi['belbog'] ?? '').toString();
+                              final tolov = _oylikTolovlar[sIdStr];
+                              final tolagan = tolov != null;
+
+                              return Card(
+                                child: ListTile(
+                                  onTap: () => _tolovOynasi(sportchi),
+                                  leading: CircleAvatar(
+                                    backgroundColor: tolagan
+                                        ? Colors.green.shade100
+                                        : Colors.red.shade100,
+                                    child: Icon(
+                                      tolagan ? Icons.check : Icons.close,
+                                      color: tolagan
+                                          ? Colors.green.shade800
+                                          : Colors.red.shade800,
+                                    ),
+                                  ),
+                                  title: Text(
+                                    ism,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    tolagan
+                                        ? 'To‘langan: ${_summaFormat(tolov['summa'])} so‘m'
+                                        : (belbog.isNotEmpty
+                                            ? 'Belbog‘: $belbog • To‘lanmagan'
+                                            : 'To‘lanmagan'),
+                                    style: TextStyle(
+                                      color: tolagan
+                                          ? Colors.green.shade800
+                                          : Colors.red.shade700,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                  trailing: ElevatedButton(
+                                    onPressed: () => _tolovOynasi(sportchi),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: tolagan
+                                          ? Colors.green.shade600
+                                          : Colors.red.shade700,
+                                      foregroundColor: Colors.white,
+                                    ),
+                                    child: Text(tolagan ? 'To‘ladi' : 'To‘lash'),
                                   ),
                                 ),
                               );
