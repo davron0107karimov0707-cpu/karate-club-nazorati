@@ -19,6 +19,7 @@ class KarateNazoratApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      debugShowCheckedModeBanner: false,
       title: 'Yangi Oʻzbekiston Karate Clubi',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.red),
@@ -38,7 +39,7 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Yangi Oʻzbekiston Karate Clubi'),
       ),
-                  body: Center(
+      body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
@@ -51,14 +52,14 @@ class HomeScreen extends StatelessWidget {
                   color: const Color(0xFFB71C1C),
                   shape: BoxShape.circle,
                   boxShadow: [
-                  BoxShadow(
+                    BoxShadow(
                       color: Colors.black26,
                       blurRadius: 18,
                       offset: const Offset(0, 6),
                     ),
                   ],
                 ),
-                  child: ClipOval(
+                child: ClipOval(
                   child: Image.asset(
                     'IMG_20261203_064202_899.jpg',
                     width: 136,
@@ -66,7 +67,6 @@ class HomeScreen extends StatelessWidget {
                     fit: BoxFit.cover,
                   ),
                 ),
-                
               ),
               const SizedBox(height: 28),
               const Text(
@@ -77,40 +77,39 @@ class HomeScreen extends StatelessWidget {
                   fontWeight: FontWeight.bold,
                   color: Color(0xFF1E1E1E),
                 ),
-              ),               
+              ),
               const SizedBox(height: 28),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const SportchilarPage(),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.groups),
-                    label: const Text('Sportchilar'),
-                  ),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const SportchilarPage(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.groups),
+                  label: const Text('Sportchilar'),
                 ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const DavomatPage(),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.fact_check),
-                    label: const Text('Davomat'),
-                  ),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const DavomatPage(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.fact_check),
+                  label: const Text('Davomat'),
                 ),
-              
+              ),
             ],
           ),
         ),
@@ -118,6 +117,7 @@ class HomeScreen extends StatelessWidget {
     );
   }
 }
+
 class SportchilarPage extends StatefulWidget {
   const SportchilarPage({super.key});
 
@@ -126,7 +126,17 @@ class SportchilarPage extends StatefulWidget {
 }
 
 class _SportchilarPageState extends State<SportchilarPage> {
-    late Future<List<dynamic>> _malumotlarFuture;
+  late Future<List<dynamic>> _malumotlarFuture;
+
+  final List<String> _belbogTurlari = [
+    'Oq',
+    'Sariq',
+    'To‘q sariq',
+    'Yashil',
+    'Ko‘k',
+    'Jigarrang',
+    'Qora',
+  ];
 
   @override
   void initState() {
@@ -134,12 +144,14 @@ class _SportchilarPageState extends State<SportchilarPage> {
     _malumotlarFuture = _malumotlarniYuklash();
   }
 
-    Future<List<dynamic>> _malumotlarniYuklash() async {
+  Future<List<dynamic>> _malumotlarniYuklash() async {
     final data = await Supabase.instance.client
         .from('karate_club')
-        .select();
-        return List<dynamic>.from(data);
-    }
+        .select()
+        .order('id', ascending: false);
+    return List<dynamic>.from(data);
+  }
+
   void _qaytaYuklash() {
     setState(() {
       _malumotlarFuture = _malumotlarniYuklash();
@@ -158,21 +170,190 @@ class _SportchilarPageState extends State<SportchilarPage> {
 
   String _qoshimchaMalumot(Map<String, dynamic> row) {
     final qismlar = <String>[];
-    for (final entry in row.entries) {
-      if (entry.key == 'id' ||
-          entry.key == 'created_at' ||
-          entry.value == null ||
-          entry.value.toString().trim().isEmpty) {
-        continue;
-      }
-      if (['ism_familiya', 'full_name', 'ism', 'name', 'title'].contains(entry.key) &&
-          qismlar.isEmpty &&
-          entry.value.toString() == _asosiySarlavha(row)) {
-        continue;
-      }
-      qismlar.add('${entry.key}: ${entry.value}');
+    if (row['belbog'] != null && row['belbog'].toString().trim().isNotEmpty) {
+      qismlar.add('Belbog‘: ${row['belbog']}');
+    }
+    if (row['yosh'] != null) {
+      qismlar.add('Yosh: ${row['yosh']}');
+    }
+    if (row['vazn'] != null) {
+      qismlar.add('Vazn: ${row['vazn']} kg');
     }
     return qismlar.join(' • ');
+  }
+
+  void _sportchiQoshishOynasi() {
+    final ismController = TextEditingController();
+    final yoshController = TextEditingController();
+    final vaznController = TextEditingController();
+    String tanlanganBelbog = 'Oq';
+    bool saqlanmoqda = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                left: 20,
+                right: 20,
+                top: 20,
+                bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Yangi sportchi qo‘shish',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: ismController,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        labelText: 'Ism-familiya',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.person),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: tanlanganBelbog,
+                      decoration: const InputDecoration(
+                        labelText: 'Belbog‘ rangi',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.sports_martial_arts),
+                      ),
+                      items: _belbogTurlari.map((belbog) {
+                        return DropdownMenuItem(
+                          value: belbog,
+                          child: Text(belbog),
+                        );
+                      }).toList(),
+                      onChanged: (yangi) {
+                        if (yangi != null) {
+                          setModalState(() => tanlanganBelbog = yangi);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: yoshController,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Yoshi',
+                              border: OutlineInputBorder(),
+                              prefixIcon: Icon(Icons.cake),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextField(
+                            controller: vaznController,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: const InputDecoration(
+                              labelText: 'Vazni (kg)',
+                              border: OutlineInputBorder(),
+                              prefixIcon: Icon(Icons.monitor_weight),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    ElevatedButton.icon(
+                      onPressed: saqlanmoqda
+                          ? null
+                          : () async {
+                              final ism = ismController.text.trim();
+                              final yosh = int.tryParse(yoshController.text.trim());
+                              final vazn = double.tryParse(
+                                vaznController.text.trim().replaceAll(',', '.'),
+                              );
+
+                              if (ism.isEmpty) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Iltimos, ism-familiyani kiriting!'),
+                                  ),
+                                );
+                                return;
+                              }
+
+                              setModalState(() => saqlanmoqda = true);
+
+                              try {
+                                await Supabase.instance.client
+                                    .from('karate_club')
+                                    .insert({
+                                  'ism_familiya': ism,
+                                  'belbog': tanlanganBelbog,
+                                  if (yosh != null) 'yosh': yosh,
+                                  if (vazn != null) 'vazn': vazn,
+                                });
+
+                                if (sheetContext.mounted) {
+                                  Navigator.pop(sheetContext);
+                                }
+                                _qaytaYuklash();
+                                if (mounted) {
+                                  ScaffoldMessenger.of(this.context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Sportchi muvaffaqiyatli qo‘shildi!'),
+                                    ),
+                                  );
+                                }
+                              } catch (e) {
+                                setModalState(() => saqlanmoqda = false);
+                                if (mounted) {
+                                  ScaffoldMessenger.of(this.context).showSnackBar(
+                                    SnackBar(content: Text('Xatolik: $e')),
+                                  );
+                                }
+                              }
+                            },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.red.shade700,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      icon: saqlanmoqda
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.save),
+                      label: Text(saqlanmoqda ? 'Saqlanmoqda...' : 'Saqlash'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   @override
@@ -188,7 +369,14 @@ class _SportchilarPageState extends State<SportchilarPage> {
           ),
         ],
       ),
-        body: FutureBuilder<List<dynamic>>(
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _sportchiQoshishOynasi,
+        backgroundColor: Colors.red.shade700,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.add),
+        label: const Text('Qo‘shish'),
+      ),
+      body: FutureBuilder<List<dynamic>>(
         future: _malumotlarFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -219,12 +407,12 @@ class _SportchilarPageState extends State<SportchilarPage> {
           final yozuvlar = snapshot.data ?? [];
           if (yozuvlar.isEmpty) {
             return const Center(
-              child: Text('karate_club jadvalida hozircha ma’lumot yo‘q'),
+              child: Text('Hozircha sportchilar yo‘q. "+" tugmasini bosing.'),
             );
           }
 
           return ListView.separated(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
             itemCount: yozuvlar.length,
             separatorBuilder: (_, __) => const SizedBox(height: 10),
             itemBuilder: (context, index) {
@@ -236,7 +424,10 @@ class _SportchilarPageState extends State<SportchilarPage> {
                   leading: const CircleAvatar(
                     child: Icon(Icons.sports_martial_arts),
                   ),
-                  title: Text(_asosiySarlavha(row)),
+                  title: Text(
+                    _asosiySarlavha(row),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   subtitle: tavsif.isNotEmpty ? Text(tavsif) : null,
                 ),
               );
@@ -247,7 +438,6 @@ class _SportchilarPageState extends State<SportchilarPage> {
     );
   }
 }
-
 
 class DavomatPage extends StatelessWidget {
   const DavomatPage({super.key});
@@ -262,4 +452,3 @@ class DavomatPage extends StatelessWidget {
     );
   }
 }
-
