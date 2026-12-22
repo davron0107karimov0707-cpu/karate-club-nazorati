@@ -1,6 +1,7 @@
 package com.example.karate_nazorat
 
-import android.os.Bundle
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.speech.tts.TextToSpeech
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -12,31 +13,45 @@ class MainActivity : FlutterActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var ttsTayyor = false
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        tts = TextToSpeech(this, this)
-    }
-
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            val natija = tts?.setLanguage(Locale("uz", "UZ"))
-            if (natija == TextToSpeech.LANG_MISSING_DATA || natija == TextToSpeech.LANG_NOT_SUPPORTED) {
-                tts?.setLanguage(Locale.getDefault())
+            val tillar = listOf(
+                Locale("uz", "UZ"),
+                Locale("tr", "TR"),
+                Locale("ru", "RU"),
+                Locale.US,
+                Locale.getDefault()
+            )
+            for (til in tillar) {
+                val res = tts?.setLanguage(til)
+                if (res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED) {
+                    break
+                }
             }
-            tts?.setSpeechRate(1.0f)
+            tts?.setSpeechRate(0.95f)
+            tts?.setPitch(1.0f)
             ttsTayyor = true
         }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        if (tts == null) {
+            tts = TextToSpeech(applicationContext, this)
+        }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             if (call.method == "speak") {
                 val matn = call.argument<String>("text") ?: ""
+                try {
+                    val tone = ToneGenerator(AudioManager.STREAM_MUSIC, 90)
+                    tone.startTone(ToneGenerator.TONE_PROP_ACK, 180)
+                } catch (_: Exception) {}
+
                 if (ttsTayyor && matn.isNotEmpty()) {
                     tts?.speak(matn, TextToSpeech.QUEUE_FLUSH, null, "davomat_tts")
                 }
-                result.success(null)
+                result.success(true)
             } else {
                 result.notImplemented()
             }
