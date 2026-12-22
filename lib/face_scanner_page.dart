@@ -36,7 +36,7 @@ class _FaceScannerPageState extends State<FaceScannerPage> {
   final List<List<double>> _yigilganKodlar = [];
   int _joriyBosqich = 0; // 0: To'g'ri, 1: O'ng, 2: Chap, 3: Tepa, 4: Past
 
-  static const List> _bosqichlar = [
+  static const List _bosqichlar = [
     {'nomi': '1/5: Kameraga TO‘G‘RI qarang', 'icon': Icons.face},
     {'nomi': '2/5: Boshni O‘NGGA buring', 'icon': Icons.arrow_forward},
     {'nomi': '3/5: Boshni CHAPGA buring', 'icon': Icons.arrow_back},
